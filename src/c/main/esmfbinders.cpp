@@ -148,103 +148,173 @@ extern "C" {
         *ptotal_nodes    = total_nodes;
     }
 
-    void InputFromRestarts(IssmDouble* gcm_restarts){
-        /* Set inputs based on GEOS restarts. */
+    void InputFromRestarts(IssmDouble* gcm_restarts){ /*{{{*/
+		/* Set inputs based on GEOS restarts. */
+        int local_size_elements,local_size_vertices,shift_local_vertices,numvertices,f0,lid;
+		IssmDouble  rho_ice,g;
 
-        // index of the surface elevation restart (needed to derive base elevation)
-        int f0 = -1;
-        for (int f = 0; f < ISSMOutputNumTerms; ++f) {
-            if (ISSMOutputTerms[f] == SurfaceEnum) f0 = f;
-        }
-        _assert_(f0 >= 0);
+        // get index for surface elevation restart for convenience
+		for (int f = 0; f < ISSMOutputNumTerms; ++f) {
+			if (ISSMOutputTerms[f] == SurfaceEnum) {
+				f0 = f;
+			}
+		}
 
-        int shift_local_vertices = 0; // starting position of each model's vertices
+        // shift starting position of each model input:
+        shift_local_vertices = 0; 
+        
+        for (int id=0;id<N;id++){
+    		/*Figure out number of elements and vertices local to process: */
+            local_size_vertices=femmodels[id]->vertices->Size();
+            local_size_elements=femmodels[id]->elements->Size();
+       
+    		/* Set inputs based on gcm restart: {{{*/
+    		for (int f=0;f<ISSMOutputNumTerms;f++){
+    			int output_type=ISSMOutputTerms[f];
+    
+    			for (int i=0;i<local_size_elements;i++){
+    				Element* element=dynamic_cast<Element*>(femmodels[id]->elements->GetObjectByOffset(i));
 
-        for (int id = 0; id < N; ++id) {
-            /*Figure out number of elements and vertices local to process: */
-            const int local_size_elements = femmodels[id]->elements->Size();
-            const int local_size_vertices = femmodels[id]->vertices->Size();
-
-            for (int f = 0; f < ISSMOutputNumTerms; ++f) {
-                const int output_type = ISSMOutputTerms[f];
-                const IssmDouble* field = gcm_restarts + f*total_nodes;
-
-                for (int i = 0; i < local_size_elements; ++i) {
-                    Element* element = xDynamicCast<Element*>(femmodels[id]->elements->GetObjectByOffset(i));
-
-                    std::vector<IssmDouble> values; // this field at the element's vertices
-                    GetElementVertexValues(element, field, shift_local_vertices, values);
-
-                    switch (output_type) {
-
-                        case SurfaceEnum:
-                            // ice surface elevation restart provided by GEOS
-                            element->AddInput(SurfaceEnum,    values.data(), P1Enum);
-                            element->AddInput(SurfaceOldEnum, values.data(), P1Enum);
-                            break;
-
+    				switch(output_type){
+    					case SurfaceEnum:
+    						/*{{{*/
+    						{
+                            // set ice surface elevation restart provided by GEOS
+                            numvertices = element->GetNumberOfVertices();
+    	                    IssmDouble* surface_restart  = xNew<IssmDouble>(numvertices);   
+                            
+                            for(int iv=0;iv<numvertices;iv++){
+                               lid = element->vertices[iv]->Lid()+shift_local_vertices; 
+                               surface_restart[iv] = gcm_restarts[lid+f*total_nodes]; 
+                            } 
+    
+    						/*Add into the element :*/
+    						element->AddInput(SurfaceEnum,surface_restart,P1Enum);
+    						element->AddInput(SurfaceOldEnum,surface_restart,P1Enum);	
+                            xDelete<IssmDouble>(surface_restart);
+    						}
+    						/*}}}*/
+    						break; 
                         case VxEnum:
-                            // ice velocity (x) restart provided by GEOS
-                            element->AddInput(VxEnum,        values.data(), P1Enum);
-                            element->AddInput(VxSurfaceEnum, values.data(), P1Enum);
-                            element->AddInput(VxBaseEnum,    values.data(), P1Enum);
-                            break;
-
+    						/*{{{*/
+    						{
+                            // set ice velocity (x) restart provided by GEOS
+                            numvertices = element->GetNumberOfVertices();
+    	                    IssmDouble* vx_restart  = xNew<IssmDouble>(numvertices);   
+                            
+                            for(int iv=0;iv<numvertices;iv++){
+                               lid = element->vertices[iv]->Lid()+shift_local_vertices; 
+                               vx_restart[iv] = gcm_restarts[lid+f*total_nodes]; 
+                            } 
+    
+    						/*Add into the element :*/
+    						element->AddInput(VxEnum,vx_restart,P1Enum);
+    						element->AddInput(VxSurfaceEnum,vx_restart,P1Enum);
+    						element->AddInput(VxBaseEnum,vx_restart,P1Enum);
+                            xDelete<IssmDouble>(vx_restart);
+    						}
+    						/*}}}*/
+    						break; 
                         case VyEnum:
-                            // ice velocity (y) restart provided by GEOS
-                            element->AddInput(VyEnum,        values.data(), P1Enum);
-                            element->AddInput(VySurfaceEnum, values.data(), P1Enum);
-                            element->AddInput(VyBaseEnum,    values.data(), P1Enum);
-                            break;
+    						/*{{{*/
+    						{
+                            // set ice velocity (y) restart provided by GEOS
+                            numvertices = element->GetNumberOfVertices();
+    	                    IssmDouble* vy_restart  = xNew<IssmDouble>(numvertices);   
+                            
+                            for(int iv=0;iv<numvertices;iv++){
+                               lid = element->vertices[iv]->Lid()+shift_local_vertices; 
+                               vy_restart[iv] = gcm_restarts[lid+f*total_nodes]; 
+                            } 
+    
+    						/*Add into the element :*/
+    						element->AddInput(VyEnum,vy_restart,P1Enum);
+    						element->AddInput(VySurfaceEnum,vy_restart,P1Enum);
+    						element->AddInput(VyBaseEnum,vy_restart,P1Enum);
+                            xDelete<IssmDouble>(vy_restart);
+    						}
+    						/*}}}*/
+    						break; 
+                        case ThicknessEnum:
+    						/*{{{*/
+    						{
+                            // set ice thickness restart provided by GEOS    
+                            // also set base elevation restart for consistency    
+                            IssmDouble surface_restart_iv;
+                            numvertices = element->GetNumberOfVertices();
+    	                    IssmDouble* thickness_restart  = xNew<IssmDouble>(numvertices);
+    	                    IssmDouble* base_restart  = xNew<IssmDouble>(numvertices);
+    	                    IssmDouble* pressure_restart  = xNew<IssmDouble>(numvertices);  
 
-                        case ThicknessEnum: {
-                            // ice thickness restart provided by GEOS; also set base
-                            // elevation and pressure restarts for consistency
-                            const IssmDouble rho_ice = element->FindParam(MaterialsRhoIceEnum);
-                            const IssmDouble g       = element->FindParam(ConstantsGEnum);
-
-                            std::vector<IssmDouble> surface;
-                            GetElementVertexValues(element, gcm_restarts + f0*total_nodes, shift_local_vertices, surface);
-
-                            std::vector<IssmDouble> base(values.size()), pressure(values.size());
-                            for (size_t iv = 0; iv < values.size(); ++iv) {
-                                base[iv]     = surface[iv] - values[iv];
-                                pressure[iv] = rho_ice*g*values[iv];
-                            }
-
-                            element->AddInput(ThicknessEnum,    values.data(),   P1Enum);
-                            element->AddInput(ThicknessOldEnum, values.data(),   P1Enum);
-                            element->AddInput(BaseEnum,         base.data(),     P1Enum);
-                            element->AddInput(BaseOldEnum,      base.data(),     P1Enum);
-                            element->AddInput(PressureEnum,     pressure.data(), P1Enum);
-                            break;
-                        }
-
+	                        rho_ice =element->FindParam(MaterialsRhoIceEnum);
+	                        g=element->FindParam(ConstantsGEnum);	
+								
+                            
+                            for(int iv=0;iv<numvertices;iv++){
+                               lid = element->vertices[iv]->Lid()+shift_local_vertices; 
+                               surface_restart_iv = gcm_restarts[lid+f0*total_nodes];
+                               thickness_restart[iv] = gcm_restarts[lid+f*total_nodes]; 
+                               base_restart[iv] = surface_restart_iv-thickness_restart[iv]; 
+                               pressure_restart[iv] = rho_ice*g*thickness_restart[iv];	
+                            } 
+    
+    						/*Add into the element :*/
+    						element->AddInput(ThicknessEnum,thickness_restart,P1Enum);
+    						element->AddInput(ThicknessOldEnum,thickness_restart,P1Enum);	
+    						element->AddInput(BaseEnum,base_restart,P1Enum);
+    						element->AddInput(BaseOldEnum,base_restart,P1Enum);
+    						element->AddInput(PressureEnum,pressure_restart,P1Enum);
+								
+                            xDelete<IssmDouble>(thickness_restart);
+                            xDelete<IssmDouble>(base_restart);
+                            xDelete<IssmDouble>(pressure_restart);       
+    						}
+    						/*}}}*/
+    						break; 
                         case MaskOceanLevelsetEnum:
-                            // ocean mask restart provided by GEOS
-                            element->AddInput(MaskOceanLevelsetEnum, values.data(), P1Enum);
-                            break;
-
+    						/*{{{*/
+    						{
+                            // set ocean mask restart provided by GEOS 
+                            numvertices = element->GetNumberOfVertices();
+    	                    IssmDouble* oceanmask_restart  = xNew<IssmDouble>(numvertices);   
+                            
+                            for(int iv=0;iv<numvertices;iv++){
+                               lid = element->vertices[iv]->Lid()+shift_local_vertices; 
+                               oceanmask_restart[iv] = gcm_restarts[lid+f*total_nodes]; 
+                            } 
+    
+    						/*Add into the element :*/
+    						element->AddInput(MaskOceanLevelsetEnum,oceanmask_restart,P1Enum);
+                            xDelete<IssmDouble>(oceanmask_restart);
+    						}
+    						/*}}}*/
+    						break; 
                         case MaskIceLevelsetEnum:
-                            // ice mask restart provided by GEOS
-                            element->AddInput(MaskIceLevelsetEnum, values.data(), P1Enum);
-                            break;
-
-                        case FluxDivergenceEnum:
-                            // output only: nothing to restore
-                            break;
-
-                        default:
-                            _error_("Unknown restart type " << output_type << "\n");
-                            break;
-                    }
-                }
-            }
-
+    						/*{{{*/
+    						{
+                            // set ice mask restart provided by GEOS 
+                            numvertices = element->GetNumberOfVertices();
+    	                    IssmDouble* icemask_restart  = xNew<IssmDouble>(numvertices);   
+                            
+                            for(int iv=0;iv<numvertices;iv++){
+                               lid = element->vertices[iv]->Lid()+shift_local_vertices; 
+                               icemask_restart[iv] = gcm_restarts[lid+f*total_nodes]; 
+                            } 
+    
+    						/*Add into the element :*/
+    						element->AddInput(MaskIceLevelsetEnum,icemask_restart,P1Enum);
+                            xDelete<IssmDouble>(icemask_restart);
+    						}
+    						/*}}}*/
+    						break; 
+    				}
+    			}
+    		}
             // shift starting index for next model inputs
-            shift_local_vertices += local_size_vertices;
+            shift_local_vertices += local_size_vertices;    
         }
-    }
+		
+	} /*}}}*/
 
     void RunISSM(IssmDouble dt, IssmDouble* gcm_forcings, IssmDouble* issm_outputs){
         /* Run ISSM for one time step given GEOS forcing. */
