@@ -240,7 +240,13 @@ extern "C" {
                     }
                 }
             }
-
+            int old_configuration =femmodels[id]->analysis_type_list[femmodels[id]->analysis_counter];
+            int old_analysis;
+            femmodels[id]->parameters->FindParam(&old_analysis, AnalysisTypeEnum);
+            femmodels[id]->SetCurrentConfiguration(LevelsetAnalysisEnum);
+            femmodels[id]->ResetLevelset();
+            ResetBoundaryConditions(femmodels[id],LevelsetAnalysisEnum);
+            femmodels[id]->SetCurrentConfiguration(old_configuration, old_analysis);
             // shift starting index for next model inputs
             shift_local_vertices += local_size_vertices;
         }
