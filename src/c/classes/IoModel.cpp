@@ -1409,6 +1409,7 @@ void  IoModel::FetchDataLocal(IssmDouble** pmatrix,int* pM,int* pN,const char* d
 	int          M,N,M_local;
    int          code,layout;
 	bool         istimeseries = false;
+	bool         patch        = false; /*layout 1 data given per element (element x nodes)*/
 	IssmPDouble *matrix       = NULL;
 	int          my_rank      = IssmComm::GetRank();
 
@@ -1478,16 +1479,24 @@ void  IoModel::FetchDataLocal(IssmDouble** pmatrix,int* pM,int* pN,const char* d
 				istimeseries = true;
 				for(int rank=0;rank<num_procs;rank++) M_local_list[rank] = this->numvertices_per_proc[rank]+1;
 			}
+			else if(M==this->numberofelements){
+				patch = true;
+				for(int rank=0;rank<num_procs;rank++) M_local_list[rank] = this->numelements_per_proc[rank];
+			}
 			else{
 				_error_("Size "<<M<<"x"<<N<<" not supported yet for layout=1 (while fetching "<<data_name<<")");
 			}
 		}
-		else if(layout==2){
+		else if(layout==2 || layout==3){
 			if(M==this->numberofelements){
 				for(int rank=0;rank<num_procs;rank++) M_local_list[rank] = this->numelements_per_proc[rank];
 			}
+			else if(layout==2 && M==this->numberofelements+1){
+				istimeseries = true;
+				for(int rank=0;rank<num_procs;rank++) M_local_list[rank] = this->numelements_per_proc[rank]+1;
+			}
 			else{
-				_error_("not supported yet");
+				_error_("not supported yet ( M = "<<M<<" ) (while fetching "<<data_name<<")");
 			}
 		}
 		else{
@@ -1514,12 +1523,12 @@ void  IoModel::FetchDataLocal(IssmDouble** pmatrix,int* pM,int* pN,const char* d
 
 			/*Construct matrix relevant to this rank*/
 			all_matrices[rank] = xNew<IssmPDouble>(M_local_list[rank]*N);
-			if(layout==1){
+			if(layout==1 && !patch){
 				for(int i=0; i<this->numvertices_per_proc[rank]; i++){
 					for(int j=0; j<N; j++){ all_matrices[rank][i*N+j] = fullmatrix[this->rank0_vert_send_ids[rank][i]*N+j]; }
 				}
 			}
-			else if(layout==2){
+			else if(layout==2 || layout==3 || patch){
 				int counter = 0;
 				for(int i=0; i<this->numberofelements; i++){
 					if(this->epart[i]==rank){
@@ -1567,6 +1576,169 @@ void  IoModel::FetchDataLocal(IssmDouble** pmatrix,int* pM,int* pN,const char* d
 	if(pN) *pN=N;
 }
 /*}}}*/
+void  IoModel::ScatterRowsFromRank0(IssmPDouble* fullmatrix,int M,int N,int kind,bool istimeseries,IssmPDouble** plocal,int* pM_local){/*{{{*/
+
+	/*Scatter the rows of a matrix that only rank 0 holds, so that each rank only receives the rows it needs.
+	 * kind: 1 = vertex rows (rank0_vert_send_ids order), 2 = element rows (epart order)
+	 * If istimeseries, the last row (time) is appended to every local matrix.
+	 * fullmatrix is only used on rank 0 (other ranks pass NULL).*/
+
+	int my_rank   = IssmComm::GetRank();
+	int num_procs = IssmComm::GetSize();
+	ISSM_MPI_Status   status;
+	ISSM_MPI_Request *send_requests = xNew<ISSM_MPI_Request>(num_procs);
+	int* M_local_list = xNew<int>(num_procs);
+	int  M_local;
+
+	/*Tell each rank how many rows it will receive*/
+	if(my_rank==0){
+		for(int r=0;r<num_procs;r++){
+			M_local_list[r] = (kind==1 ? this->numvertices_per_proc[r] : this->numelements_per_proc[r]) + (istimeseries?1:0);
+			ISSM_MPI_Isend(&M_local_list[r],1,ISSM_MPI_INT,r,0,IssmComm::GetComm(),&send_requests[r]);
+		}
+	}
+	ISSM_MPI_Recv(&M_local,1,ISSM_MPI_INT,0,0,IssmComm::GetComm(),&status);
+	if(my_rank==0){ for(int r=0;r<num_procs;r++) ISSM_MPI_Wait(&send_requests[r],&status); }
+
+	/*Rank 0 extracts and sends the relevant rows to every rank*/
+	IssmPDouble** all = NULL;
+	if(my_rank==0){
+		all = xNew<IssmPDouble*>(num_procs);
+		for(int r=0;r<num_procs;r++){
+			all[r] = xNew<IssmPDouble>(M_local_list[r]*N);
+			if(kind==1){
+				for(int i=0;i<this->numvertices_per_proc[r];i++){
+					for(int j=0;j<N;j++) all[r][i*N+j] = fullmatrix[this->rank0_vert_send_ids[r][i]*N+j];
+				}
+			}
+			else if(kind==2){
+				int counter = 0;
+				for(int i=0;i<this->numberofelements;i++){
+					if(this->epart[i]==r){
+						for(int j=0;j<N;j++) all[r][counter*N+j] = fullmatrix[i*N+j];
+						counter++;
+					}
+				}
+				_assert_(counter==this->numelements_per_proc[r]);
+			}
+			else _error_("kind "<<kind<<" not supported");
+
+			if(istimeseries){
+				for(int j=0;j<N;j++) all[r][(M_local_list[r]-1)*N+j] = fullmatrix[(M-1)*N+j];
+			}
+			ISSM_MPI_Isend(all[r],M_local_list[r]*N,ISSM_MPI_PDOUBLE,r,0,IssmComm::GetComm(),&send_requests[r]);
+		}
+	}
+
+	*plocal = xNew<IssmPDouble>(M_local*N);
+	ISSM_MPI_Recv(*plocal,M_local*N,ISSM_MPI_PDOUBLE,0,0,IssmComm::GetComm(),&status);
+	if(my_rank==0){
+		for(int r=0;r<num_procs;r++){
+			ISSM_MPI_Wait(&send_requests[r],&status);
+			xDelete<IssmPDouble>(all[r]);
+		}
+		xDelete<IssmPDouble*>(all);
+	}
+
+	xDelete<ISSM_MPI_Request>(send_requests);
+	xDelete<int>(M_local_list);
+	*pM_local = M_local;
+}/*}}}*/
+void  IoModel::FetchDataLocal(IssmDouble*** pmatrices,int** pmdims,int** pndims,int** pmlocal,int* pnumrecords,const char* data_name){/*{{{*/
+
+	/*Local version of FetchData(IssmDouble***,...) for mat arrays: every record is read on rank 0 only
+	 * and only the rows needed by each rank are sent, and the full record is freed before the next one
+	 * is read. Output matrices are LOCAL (pmlocal[i] rows, same row order as FetchDataLocal for matrices),
+	 * while pmdims[i] is the GLOBAL number of rows.
+	 *
+	 * Each record is classified by its number of rows:
+	 *  - numberofvertices (+1 time row)  -> vertex rows
+	 *  - numberofelements (+1 time row)  -> element rows
+	 *  - 1 or 2 rows                     -> tiny, replicated on every rank */
+
+	int code,layout,numrecords=0;
+	int my_rank = IssmComm::GetRank();
+
+	fid=this->SetFilePointerToData(&code,&layout,data_name);
+	if(code!=8) _error_("expecting a IssmDouble mat array for \""<<data_name<<"\"");
+
+	if(my_rank==0){
+		if(fread(&numrecords,sizeof(int),1,fid)!=1) _error_("could not read number of records in matrix array");
+	}
+	ISSM_MPI_Bcast(&numrecords,1,ISSM_MPI_INT,0,IssmComm::GetComm());
+
+	IssmDouble** matrices = NULL;
+	int*         mdims    = NULL;
+	int*         ndims    = NULL;
+	int*         mlocal   = NULL;
+
+	if(numrecords){
+		matrices = xNew<IssmDouble*>(numrecords);
+		mdims    = xNew<int>(numrecords);
+		ndims    = xNew<int>(numrecords);
+		mlocal   = xNew<int>(numrecords);
+		for(int i=0;i<numrecords;i++){ matrices[i]=NULL; mdims[i]=0; ndims[i]=0; mlocal[i]=0; }
+	}
+
+	for(int i=0;i<numrecords;i++){
+
+		int buffer[2] = {0,0};
+		if(my_rank==0){
+			if(fread(&buffer[0],sizeof(int),1,fid)!=1) _error_("could not read number of rows in "<<i<<"th matrix of matrix array");
+			if(fread(&buffer[1],sizeof(int),1,fid)!=1) _error_("could not read number of columns in "<<i<<"th matrix of matrix array");
+		}
+		ISSM_MPI_Bcast(&buffer[0],2,ISSM_MPI_INT,0,IssmComm::GetComm());
+		int M = buffer[0];
+		int N = buffer[1];
+		mdims[i] = M;
+		ndims[i] = N;
+		if(M*N==0) continue;
+
+		/*Only rank 0 reads the full record*/
+		IssmPDouble* full = NULL;
+		if(my_rank==0){
+			full = xNew<IssmPDouble>(M*N);
+			if(fread(full,M*N*sizeof(IssmPDouble),1,fid)!=1){
+				_error_("could not read matrix "<<i<<" of \""<<data_name<<"\" (you may not have enough memory, size is "<<M<<"x"<<N<<")");
+			}
+		}
+
+		IssmPDouble* local = NULL;
+		int          Ml;
+		if(M==1 || M==2){
+			/*Tiny record: replicate*/
+			if(my_rank!=0) full = xNew<IssmPDouble>(M*N);
+			ISSM_MPI_Bcast(full,M*N,ISSM_MPI_PDOUBLE,0,IssmComm::GetComm());
+			local = full; full = NULL;
+			Ml    = M;
+		}
+		else if(M==this->numberofvertices || M==this->numberofvertices+1){
+			this->ScatterRowsFromRank0(full,M,N,1,(M==this->numberofvertices+1),&local,&Ml);
+		}
+		else if(M==this->numberofelements || M==this->numberofelements+1){
+			this->ScatterRowsFromRank0(full,M,N,2,(M==this->numberofelements+1),&local,&Ml);
+		}
+		else{
+			_error_("record "<<i<<" of \""<<data_name<<"\" has size "<<M<<"x"<<N<<", which is not supported (expecting numberofvertices(+1), numberofelements(+1), 1 or 2 rows)");
+		}
+
+		/*Rank 0 frees the full record before reading the next one*/
+		if(full) xDelete<IssmPDouble>(full);
+
+		/*Recast to active Double for AD*/
+		matrices[i] = xNew<IssmDouble>(Ml*N);
+		for(int k=0;k<Ml*N;++k) matrices[i][k] = reCast<IssmDouble>(local[k]);
+		xDelete<IssmPDouble>(local);
+		mlocal[i] = Ml;
+	}
+
+	/*Assign output pointers: */
+	*pmatrices   = matrices;
+	*pmdims      = mdims;
+	*pndims      = ndims;
+	*pmlocal     = mlocal;
+	*pnumrecords = numrecords;
+}/*}}}*/
 #ifdef _HAVE_AD_
 void  IoModel::FetchData(IssmPDouble** pmatrix,int* pM,int* pN,const char* data_name){/*{{{*/
 
@@ -2119,13 +2291,8 @@ void  IoModel::FetchDataToInput(Inputs* inputs,Elements* elements,const char* ve
 	/*Defaulting only supported for double arrays*/
 	if(code!=7 && code!=10) _error_(vector_name<<" is not a double array");
 
-	bool testnewapproach = true;
-	if(testnewapproach){
-		this->FetchDataLocal(&doublearray,&M,&N,vector_name);
-	}
-	else{
-		this->FetchData(&doublearray,&M,&N,vector_name);
-	}
+	/*Fetch data that is relevant to this partition only (i.e., "Local")*/
+	this->FetchDataLocal(&doublearray,&M,&N,vector_name);
 
 	for(Object* & object : elements->objects){
 		Element* element=xDynamicCast<Element*>(object);
@@ -2133,12 +2300,7 @@ void  IoModel::FetchDataToInput(Inputs* inputs,Elements* elements,const char* ve
 			element->SetElementInput(inputs,input_enum,default_value);
 		}
 		else{
-			if(testnewapproach){
-				element->InputCreateLocal(doublearray,inputs,this,M,N,vector_layout,input_enum,code);
-			}
-			else{
-				element->InputCreate(doublearray,inputs,this,M,N,vector_layout,input_enum,code);
-			} 
+			element->InputCreateLocal(doublearray,inputs,this,M,N,vector_layout,input_enum,code);
 		}
 	}
 
@@ -2170,7 +2332,6 @@ void  IoModel::FetchDataToInput(Inputs* inputs,Elements* elements,const char* ve
 	IssmDouble  scalar;
 	IssmDouble *doublearray = NULL;
 	int         M,N;
-	bool testnewapproach = false;
 
 	/*First of, find the record for the name, and get code  of data type: */
 	this->SetFilePointerToData(&code, &vector_layout,vector_name);
@@ -2213,158 +2374,124 @@ void  IoModel::FetchDataToInput(Inputs* inputs,Elements* elements,const char* ve
 				element->InputCreate(doublearray,inputs,this,M,N,vector_layout,input_enum,code);//we need i to index into elements.
 			}
 			break;
-		case 8: { //MatArray {{{
+		case 8: { //MatArray 
 
-					  /*variables:*/
-					  int numarray;
-					  IssmDouble** array=NULL; 
-					  IssmDouble*  matrix=NULL;
-					  IssmDouble*  times = NULL;
-					  int* pM = NULL;
-					  int* pN = NULL;
-					  int M,N;
+				/*Fetch the array of matrices. Only fetch the rows relevant to this
+				 * rank (rank 0 reads one record at a time and scatters it)*/
+				int          numarray;
+				IssmDouble **array = NULL;
+				int         *pM    = NULL;
+				int         *pN    = NULL;
+				int         *pMl   = NULL;
 
-					  /*fetch array of matrices:*/
-					  this->FetchData(&array,&pM,&pN,&numarray,vector_name);
+				this->FetchDataLocal(&array,&pM,&pN,&pMl,&numarray,vector_name);
 
-					  for (int i=0;i<numarray;i++){
+				/*Global -> local row maps (same ordering as the rank 0 scatter: ascending global id)*/
+				int *vrow = xNew<int>(this->numberofvertices); 
+				int *erow = xNew<int>(this->numberofelements);
+				int c = 0; 
+				for(int g=0;g<this->numberofvertices;g++) vrow[g] = this->my_vertices[g] ? c++ : -1;
+				c = 0;
+				for(int e=0;e<this->numberofelements;e++) erow[e] = this->my_elements[e] ? c++ : -1;
 
-						  M=pM[i];
-						  N=pN[i];
-						  matrix=array[i];
+				/*Create TransientInput for each array*/
+				for(int i=0;i<numarray;i++){
+					const int M  = pM[i];
+					const int N  = pN[i];
+					const int Ml = pMl[i]; //number of rows actually held (including time row)
+					IssmDouble* matrix = array[i];
 
-						  //initialize times:
-						  if(M==this->numberofvertices || M==(this->numberofvertices+1)){
-							  times=xNew<IssmDouble>(N);
-							  if(M==this->numberofvertices) times[0] = matrix[M-1];
-							  if(M==this->numberofvertices+1) for(int t=0;t<N;t++) times[t] = matrix[(M-1)*N+t];
-						  }
-						  else if(M==this->numberofelements || M==(this->numberofelements+1)){
-							  times=xNew<IssmDouble>(N);
-							  if(M==this->numberofelements) times[0] = matrix[M-1];
-							  if(M==this->numberofelements+1) for(int t=0;t<N;t++) times[t] = matrix[(M-1)*N+t];
-						  }
-						  else if(M==2 || M==1){
-							  times=xNew<IssmDouble>(N);
-							  if(M==1) times[0] = 0;
-							  if(M==2) for(int t=0;t<N;t++) times[t] = matrix[(M-1)*N+t];
-						  }
-						  else _error_("FetchDataToInput error message: row size of MatArray elements should be either numberofelements (+1) or numberofvertices (+1)");
+					const bool isvertex = (M==this->numberofvertices || M==this->numberofvertices+1);
+					const bool iselem   = (!isvertex && (M==this->numberofelements || M==this->numberofelements+1));
+					const bool istimeseries = (M==this->numberofvertices+1 || M==this->numberofelements+1);
+					if(!isvertex && !iselem && M!=1 && M!=2){
+						_error_("FetchDataToInput error message: row size of MatArray elements should be either numberofelements (+1) or numberofvertices (+1)");
+					}
 
+					/*Time vector, built once per record (TransientInput copies it)*/
+					IssmDouble* times = xNewZeroInit<IssmDouble>(N);
+					if(istimeseries){
+						for(int t=0;t<N;t++) times[t] = matrix[(Ml-1)*N+t];
+					}
+					else if(M==2){
+						for(int t=0;t<N;t++) times[t] = matrix[N+t];
+					}
 
-						  //initialize transient input dataset:
-						  TransientInput* transientinput=inputs->SetDatasetTransientInput(input_enum,i, times,N);
-						  for(Object* & object : elements->objects){
+					/*Initialize transient input dataset*/
+					TransientInput* transientinput = inputs->SetDatasetTransientInput(input_enum,i,times,N);
 
-							  /*Get the right transient input*/
-							  Element* element=xDynamicCast<Element*>(object);
+					for(Object* & object : elements->objects){
 
-							  /*Get values and lid list*/
-							  const int   numvertices = element->GetNumberOfVertices();
-							  int        *vertexlids = xNew<int>(numvertices);
-							  int        *vertexsids = xNew<int>(numvertices);
+						Element* element=xDynamicCast<Element*>(object);
 
-							  /*Recover vertices ids needed to initialize inputs*/
-							  _assert_(this->elements);
-							  for(int k=0;k<numvertices;k++){
-								  vertexsids[k] =reCast<int>(this->elements[numvertices*element->Sid()+k]-1); //ids for vertices are in the elements array from Matlab
-								  vertexlids[k]=this->my_vertices_lids[vertexsids[k]];
-							  }
+						if(isvertex){
+							const int   numvertices = element->GetNumberOfVertices();
+							int        *vertexlids  = xNew<int>(numvertices);
+							int        *rows        = xNew<int>(numvertices);
+							IssmDouble *values      = xNew<IssmDouble>(numvertices);
 
-							  if(M==this->numberofvertices || M==(this->numberofvertices+1)){
+							/*Recover vertices ids needed to initialize inputs*/
+							_assert_(this->elements);
+							for(int k=0;k<numvertices;k++){
+								int sid       = reCast<int>(this->elements[numvertices*element->Sid()+k]-1); 
+								vertexlids[k] = this->my_vertices_lids[sid];
+								rows[k]       = vrow[sid];
+								_assert_(rows[k]>=0);
+							}
 
-								  //recover time vector: 
-								  times=xNew<IssmDouble>(N);
-								  if(M==this->numberofvertices) times[0] = matrix[M-1];
-								  if(M==this->numberofvertices+1) for(int t=0;t<N;t++) times[t] = matrix[(M-1)*N+t];
+							for(int t=0;t<N;t++){
+								for(int k=0;k<numvertices;k++) values[k] = matrix[N*rows[k]+t];
 
-								  IssmDouble* values=xNew<IssmDouble>(numvertices);
+								switch(element->ObjectEnum()){
+									case TriaEnum:  transientinput->AddTriaTimeInput( t,numvertices,vertexlids,values,P1Enum); break;
+									case PentaEnum: transientinput->AddPentaTimeInput(t,numvertices,vertexlids,values,P1Enum); break;
+									default: _error_("Not implemented yet");
+								}
+							}
+							xDelete<int>(vertexlids);
+							xDelete<int>(rows);
+							xDelete<IssmDouble>(values);
+						}
+						else{
+							/*Element-based (iselem) or replicated scalar time series (1 or 2 rows)*/
+							int row = -1;
+							if(iselem){
+								row = erow[element->Sid()];
+								_assert_(row>=0);
+							}
+							for(int t=0;t<N;t++){
+								IssmDouble value = iselem ? matrix[N*row+t] : matrix[t];
+								switch(element->ObjectEnum()){
+									case TriaEnum:  transientinput->AddTriaTimeInput( t,1,&element->lid,&value,P0Enum); break;
+									case PentaEnum: transientinput->AddPentaTimeInput(t,1,&element->lid,&value,P0Enum); break;
+									default: _error_("Not implemented yet");
+								}
+							}
+						}
+					}
 
-								  for(int t=0;t<N;t++){
-									  for (int k=0;k<numvertices;k++)values[k]=matrix[N*vertexsids[k]+t];
+					/*Free this record as soon as it has been consumed*/
+					xDelete<IssmDouble>(times);
+					xDelete<IssmDouble>(matrix);
+					array[i] = NULL;
+				}
 
-									  switch(element->ObjectEnum()){
-										  case TriaEnum:  transientinput->AddTriaTimeInput( t,numvertices,vertexlids,values,P1Enum); break;
-										  case PentaEnum: transientinput->AddPentaTimeInput(t,numvertices,vertexlids,values,P1Enum); break;
-										  default: _error_("Not implemented yet");
-									  }
-								  }
-								  xDelete<IssmDouble>(values);
-							  }
-							  else if(M==this->numberofelements || M==(this->numberofelements+1)){
-
-								  IssmDouble value;
-
-								  //recover time vector: 
-								  times=xNew<IssmDouble>(N);
-								  if(M==this->numberofelements) times[0] = matrix[M-1];
-								  if(M==this->numberofelements+1) for(int t=0;t<N;t++) times[t] = matrix[(M-1)*N+t];
-
-								  for(int t=0;t<N;t++){ 
-
-									  value=matrix[N*element->Sid()+t];
-									  switch(element->ObjectEnum()){
-										  case TriaEnum:  transientinput->AddTriaTimeInput( t,1,&element->lid,&value,P0Enum); break;
-										  case PentaEnum:  transientinput->AddPentaTimeInput( t,1,&element->lid,&value,P0Enum); break;
-										  default: _error_("Not implemented yet");
-									  }
-								  }
-							  }
-							  else if(M==2 || M==1){
-								  IssmDouble value;
-
-								  //recover time vector: 
-								  times=xNew<IssmDouble>(N);
-								  if(M==1) times[0] = 0;
-								  if(M==2) for(int t=0;t<N;t++) times[t] = matrix[(M-1)*N+t];
-
-								  for(int t=0;t<N;t++){ 
-
-									  value=matrix[t];
-									  switch(element->ObjectEnum()){
-										  case TriaEnum:  transientinput->AddTriaTimeInput( t,1,&element->lid,&value,P0Enum); break;
-										  case PentaEnum:  transientinput->AddPentaTimeInput( t,1,&element->lid,&value,P0Enum); break;
-										  default: _error_("Not implemented yet");
-									  }
-								  }
-
-							  }
-							  else _error_("FetchDataToInput error message: row size of MatArray elements should be either numberofelements (+1) or numberofvertices (+1)");
-
-							  xDelete<int>(vertexlids);
-							  xDelete<int>(vertexsids);
-						  }
-
-						  xDelete<IssmDouble>(times);
-					  }
-
-					  /*Delete data:*/
-					  for(int i=0;i<numarray;i++){
-						  IssmDouble* matrix=array[i];
-						  xDelete<IssmDouble>(matrix);
-					  }
-					  xDelete<IssmDouble*>(array);
-					  xDelete<int>(pM);
-					  xDelete<int>(pN); 
-				  } //}}}
+				/*Delete data:*/
+				xDelete<IssmDouble*>(array);
+				xDelete<int>(pM);
+				xDelete<int>(pN);
+				if(pMl) xDelete<int>(pMl);
+				if(vrow) xDelete<int>(vrow);
+				if(erow) xDelete<int>(erow);
+				  }
 				break;
-		case 7: //IssmDouble vector
-		case 10:
-				if(testnewapproach){
-					this->FetchDataLocal(&doublearray,&M,&N,vector_name);
-				}
-				else{
-					this->FetchData(&doublearray,&M,&N,vector_name);
-				}
+		case 7: //Double Matrix
+		case 10://Double Matrix Compressed
+				this->FetchDataLocal(&doublearray,&M,&N,vector_name);
 				if(!doublearray) _error_("\""<<vector_name<<"\" not found in binary file");
 				for(Object* & object : elements->objects){
 					Element* element=xDynamicCast<Element*>(object);
-					if(testnewapproach){
-						element->InputCreateLocal(doublearray,inputs,this,M,N,vector_layout,input_enum,code);
-					}
-					else{
-						element->InputCreate(doublearray,inputs,this,M,N,vector_layout,input_enum,code);
-					} 
+					element->InputCreateLocal(doublearray,inputs,this,M,N,vector_layout,input_enum,code);
 				}
 				break;
 		default:

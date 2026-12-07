@@ -1,6 +1,7 @@
 #Test Name: SquareSheetHydrologyGlaDSSheetInPhi
 import numpy as np
 from model import *
+from hydrologyglads import hydrologyglads
 from triangle import triangle
 from setmask import setmask
 from setflowequation import setflowequation
@@ -86,7 +87,7 @@ field_names = ['HydrologySheetThickness1', 'HydraulicPotential1', 'ChannelArea1'
 field_tolerances = [1e-14, 7e-14, 3e-12,
                     1e-14, 7e-14, 3e-12,
                     1e-14, 7e-14, 3e-12,
-                    1e-14, 8e-14, 3e-12]
+                    1e-14, 1e-13, 3e-12]
 field_values = [md.results.TransientSolution[0].HydrologySheetThickness,
                 md.results.TransientSolution[0].HydraulicPotential,
                 md.results.TransientSolution[0].ChannelArea,

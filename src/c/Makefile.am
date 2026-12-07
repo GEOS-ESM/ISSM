@@ -1,4 +1,4 @@
-AM_CPPFLAGS = @NEOPZINCL@ @DAKOTAINCL@ @TRIANGLEINCL@ @PETSCINCL@ @AMPIINCL@ @MEDIPACKINCL@ @MPIINCL@ @PARMETISINCL@ @METISINCL@ @CHACOINCL@ @PLAPACKINCL@ @MKLINCL@ @MUMPSINCL@ @SPAIINCL@ @HYPREINCL@ @PROMETHEUSINCL@ @SUPERLUINCL@ @SPOOLESINCL@ @PASTIXINCL@ @MLINCL@ @TAOINCL@ @ADOLCINCL@ @CODIPACKINCL@ @ADJOINTPETSCINCL@ @GSLINCL@ @BOOSTINCL@ @ESMFINCL@ @PROJINCL@ @MPLAPACKINCL@ @PyBind11INCL@
+AM_CPPFLAGS = @NEOPZINCL@ @DAKOTAINCL@ @TRIANGLEINCL@ @PETSCINCL@ @MUMPSINCL@ @AMPIINCL@ @MEDIPACKINCL@ @PARMETISINCL@ @METISINCL@ @MPIINCL@ @CHACOINCL@ @PLAPACKINCL@ @MKLINCL@ @SPAIINCL@ @HYPREINCL@ @PROMETHEUSINCL@ @SUPERLUINCL@ @SPOOLESINCL@ @PASTIXINCL@ @MLINCL@ @TAOINCL@ @ADOLCINCL@ @CODIPACKINCL@ @ADJOINTPETSCINCL@ @GSLINCL@ @BOOSTINCL@ @ESMFINCL@ @PROJINCL@ @MPLAPACKINCL@ @PyBind11INCL@
 AM_FCFLAGS = 
 
 AUTOMAKE_OPTIONS = subdir-objects
@@ -21,39 +21,39 @@ issm_sources =
 # BAMG sources {{{
 if BAMG
 issm_sources += \
-	./bamg/BamgGeom.cpp \
-	./bamg/BamgMesh.cpp \
-	./bamg/BamgOpts.cpp \
-	./bamg/CrackedEdge.cpp \
-	./bamg/Curve.cpp \
-	./bamg/Edge.cpp \
-	./bamg/GeomEdge.cpp \
-	./bamg/GeomSubDomain.cpp \
-	./bamg/GeomVertex.cpp \
-	./bamg/Geometry.cpp \
-	./bamg/ListofIntersectionTriangles.cpp \
-	./bamg/EigenMetric.cpp \
-	./bamg/Metric.cpp \
-	./bamg/BamgQuadtree.cpp \
-	./bamg/SetOfE4.cpp \
-	./bamg/SubDomain.cpp \
-	./bamg/AdjacentTriangle.cpp \
-	./bamg/Triangle.cpp \
-	./bamg/BamgVertex.cpp \
-	./bamg/VertexOnEdge.cpp \
-	./bamg/VertexOnGeom.cpp \
-	./bamg/VertexOnVertex.cpp \
-	./bamg/Mesh.cpp \
-	./shared/Bamg/BigPrimeNumber.cpp \
-	./modules/Bamgx/Bamgx.cpp \
-	./modules/BamgConvertMeshx/BamgConvertMeshx.cpp \
-	./modules/BamgTriangulatex/BamgTriangulatex.cpp
+    ./bamg/BamgGeom.cpp \
+    ./bamg/BamgMesh.cpp \
+    ./bamg/BamgOpts.cpp \
+    ./bamg/CrackedEdge.cpp \
+    ./bamg/Curve.cpp \
+    ./bamg/Edge.cpp \
+    ./bamg/GeomEdge.cpp \
+    ./bamg/GeomSubDomain.cpp \
+    ./bamg/GeomVertex.cpp \
+    ./bamg/Geometry.cpp \
+    ./bamg/ListofIntersectionTriangles.cpp \
+    ./bamg/EigenMetric.cpp \
+    ./bamg/Metric.cpp \
+    ./bamg/BamgQuadtree.cpp \
+    ./bamg/SetOfE4.cpp \
+    ./bamg/SubDomain.cpp \
+    ./bamg/AdjacentTriangle.cpp \
+    ./bamg/Triangle.cpp \
+    ./bamg/BamgVertex.cpp \
+    ./bamg/VertexOnEdge.cpp \
+    ./bamg/VertexOnGeom.cpp \
+    ./bamg/VertexOnVertex.cpp \
+    ./bamg/Mesh.cpp \
+    ./shared/Bamg/BigPrimeNumber.cpp \
+    ./modules/Bamgx/Bamgx.cpp \
+    ./modules/BamgConvertMeshx/BamgConvertMeshx.cpp \
+    ./modules/BamgTriangulatex/BamgTriangulatex.cpp
 
 # Do not include AmrBamg with AD
 if ADOLC
 issm_sources += \
-	./shared/Numerics/isnan.cpp \
-	./shared/MemOps/MemOps.cpp
+    ./shared/Numerics/isnan.cpp \
+    ./shared/MemOps/MemOps.cpp
 else
 if CODIPACK
 issm_sources += ./shared/Numerics/isnan.cpp
@@ -365,22 +365,22 @@ issm_sources += ./toolkits/codipack/ampi_interface.cpp
 endif
 if CODIPACK
 issm_sources += \
-	./toolkits/codipack/CoDiPackGlobal.cpp \
-	./toolkits/codipack/CoDiPackDebug.cpp
+    ./toolkits/codipack/CoDiPackGlobal.cpp \
+    ./toolkits/codipack/CoDiPackDebug.cpp
 endif
 #}}}
 # DAKOTA sources {{{
 if DAKOTA
 issm_sources += \
-	./classes/Dakota/IssmDirectApplicInterface.h \
-	./classes/Dakota/IssmParallelDirectApplicInterface.cpp \
-	./modules/InputUpdateFromDakotax/InputUpdateFromDakotax.cpp \
-	./modules/InputUpdateFromVectorDakotax/InputUpdateFromVectorDakotax.cpp \
-	./modules/InputUpdateFromMatrixDakotax/InputUpdateFromMatrixDakotax.cpp \
-	./modules/AverageOntoPartitionx/AverageOntoPartitionx.cpp \
-	./modules/ModelProcessorx/Dakota/CreateParametersDakota.cpp \
-	./modules/ModelProcessorx/Dakota/UpdateElementsAndMaterialsDakota.cpp \
-	./cores/dakota_core.cpp
+    ./classes/Dakota/IssmDirectApplicInterface.h \
+    ./classes/Dakota/IssmParallelDirectApplicInterface.cpp \
+    ./modules/InputUpdateFromDakotax/InputUpdateFromDakotax.cpp \
+    ./modules/InputUpdateFromVectorDakotax/InputUpdateFromVectorDakotax.cpp \
+    ./modules/InputUpdateFromMatrixDakotax/InputUpdateFromMatrixDakotax.cpp \
+    ./modules/AverageOntoPartitionx/AverageOntoPartitionx.cpp \
+    ./modules/ModelProcessorx/Dakota/CreateParametersDakota.cpp \
+    ./modules/ModelProcessorx/Dakota/UpdateElementsAndMaterialsDakota.cpp \
+    ./cores/dakota_core.cpp
 if SYSTEM_HAS_FMEMOPEN
 issm_sources += ./modules/QmuStatisticsx/QmuStatisticsx.cpp
 endif
@@ -389,22 +389,22 @@ endif
 # PETSc sources {{{
 if PETSC
 issm_sources += \
-	./toolkits/petsc \
-	./toolkits/petsc/patches \
-	./toolkits/petsc/patches/VecToMPISerial.cpp \
-	./toolkits/petsc/patches/MatToMPISerial.cpp \
-	./toolkits/petsc/patches/NewVec.cpp \
-	./toolkits/petsc/patches/PetscOptionsDetermineSolverType.cpp \
-	./toolkits/petsc/patches/NewMat.cpp \
-	./toolkits/petsc/patches/VecFree.cpp \
-	./toolkits/petsc/patches/KSPFree.cpp \
-	./toolkits/petsc/patches/MatFree.cpp \
-	./toolkits/petsc/patches/ISSMToPetscMatrixType.cpp \
-	./toolkits/petsc/patches/ISSMToPetscInsertMode.cpp \
-	./toolkits/petsc/patches/ISSMToPetscNormMode.cpp \
-	./toolkits/petsc/objects/PetscMat.cpp \
-	./toolkits/petsc/objects/PetscVec.cpp \
-	./toolkits/petsc/objects/PetscSolver.cpp
+    ./toolkits/petsc \
+    ./toolkits/petsc/patches \
+    ./toolkits/petsc/patches/VecToMPISerial.cpp \
+    ./toolkits/petsc/patches/MatToMPISerial.cpp \
+    ./toolkits/petsc/patches/NewVec.cpp \
+    ./toolkits/petsc/patches/PetscOptionsDetermineSolverType.cpp \
+    ./toolkits/petsc/patches/NewMat.cpp \
+    ./toolkits/petsc/patches/VecFree.cpp \
+    ./toolkits/petsc/patches/KSPFree.cpp \
+    ./toolkits/petsc/patches/MatFree.cpp \
+    ./toolkits/petsc/patches/ISSMToPetscMatrixType.cpp \
+    ./toolkits/petsc/patches/ISSMToPetscInsertMode.cpp \
+    ./toolkits/petsc/patches/ISSMToPetscNormMode.cpp \
+    ./toolkits/petsc/objects/PetscMat.cpp \
+    ./toolkits/petsc/objects/PetscVec.cpp \
+    ./toolkits/petsc/objects/PetscSolver.cpp
 endif
 #}}}
 # MUMPS sources {{{
@@ -514,7 +514,7 @@ issm_sources += ./analyses/MeltingAnalysis.cpp
 endif
 if MASSTRANSPORT
 issm_sources += ./analyses/MasstransportAnalysis.cpp \
-				./analyses/MmemasstransportAnalysis.cpp
+                ./analyses/MmemasstransportAnalysis.cpp
 endif
 if OCEANTRANSPORT
 issm_sources += ./analyses/OceantransportAnalysis.cpp
@@ -558,37 +558,37 @@ endif
 if LOVE
 if FORTRAN
 issm_sources += \
-	./cores/love_core.cpp \
-	./analyses/LoveAnalysis.cpp \
-	./modules/Zgesvx/Zgesvx.cpp \
-	./modules/Zgesvx/Zgesvx.h \
-	./modules/Zgesvx/dcabs1.f \
-	./modules/Zgesvx/dlamch.f \
-	./modules/Zgesvx/ieeeck.f \
-	./modules/Zgesvx/ilaenv.f \
-	./modules/Zgesvx/iparmq.f \
-	./modules/Zgesvx/izamax.f \
-	./modules/Zgesvx/lsame.f \
-	./modules/Zgesvx/xerbla.f \
-	./modules/Zgesvx/zgemm.f \
-	./modules/Zgesvx/zgeru.f \
-	./modules/Zgesvx/zgesv.f \
-	./modules/Zgesvx/zgetf2.f \
-	./modules/Zgesvx/zgetrf2.f \
-	./modules/Zgesvx/zgetrf.f \
-	./modules/Zgesvx/zgetrs.f \
-	./modules/Zgesvx/zlaswp.f \
-	./modules/Zgesvx/zscal.f \
-	./modules/Zgesvx/zswap.f \
-	./modules/Zgesvx/ztrsm.f
+    ./cores/love_core.cpp \
+    ./analyses/LoveAnalysis.cpp \
+    ./modules/Zgesvx/Zgesvx.cpp \
+    ./modules/Zgesvx/Zgesvx.h \
+    ./modules/Zgesvx/dcabs1.f \
+    ./modules/Zgesvx/dlamch.f \
+    ./modules/Zgesvx/ieeeck.f \
+    ./modules/Zgesvx/ilaenv.f \
+    ./modules/Zgesvx/iparmq.f \
+    ./modules/Zgesvx/izamax.f \
+    ./modules/Zgesvx/lsame.f \
+    ./modules/Zgesvx/xerbla.f \
+    ./modules/Zgesvx/zgemm.f \
+    ./modules/Zgesvx/zgeru.f \
+    ./modules/Zgesvx/zgesv.f \
+    ./modules/Zgesvx/zgetf2.f \
+    ./modules/Zgesvx/zgetrf2.f \
+    ./modules/Zgesvx/zgetrf.f \
+    ./modules/Zgesvx/zgetrs.f \
+    ./modules/Zgesvx/zlaswp.f \
+    ./modules/Zgesvx/zscal.f \
+    ./modules/Zgesvx/zswap.f \
+    ./modules/Zgesvx/ztrsm.f
 endif
 endif
 #}}}
 # Esa sources {{{
 if ESA
 issm_sources += \
-	./cores/esa_core.cpp \
-	./analyses/EsaAnalysis.cpp
+    ./cores/esa_core.cpp \
+    ./analyses/EsaAnalysis.cpp
 endif
 #}}}
 # Ocean sources {{{
@@ -610,29 +610,29 @@ endif
 # Sampling sources {{{
 if SAMPLING
 issm_sources += \
-	./cores/sampling_core.cpp \
-	./analyses/SamplingAnalysis.cpp
+    ./cores/sampling_core.cpp \
+    ./analyses/SamplingAnalysis.cpp
 endif
 #}}}
 # SLC sources {{{
 if SEALEVELCHANGE
 issm_sources += \
-	./cores/sealevelchange_core.cpp \
-	./analyses/SealevelchangeAnalysis.cpp\
-	./classes/GrdLoads.cpp\
-	./classes/SealevelGeometry.cpp
+    ./cores/sealevelchange_core.cpp \
+    ./analyses/SealevelchangeAnalysis.cpp\
+    ./classes/GrdLoads.cpp\
+    ./classes/SealevelGeometry.cpp
 
 # GIA Ivins physics (only if have Fortran)
 if FORTRAN
 issm_sources += \
-	./modules/GiaDeflectionCorex/GiaDeflectionCorex.cpp \
-	./modules/GiaDeflectionCorex/distme.f \
-	./modules/GiaDeflectionCorex/freed.f \
-	./modules/GiaDeflectionCorex/ojrule.f \
-	./modules/GiaDeflectionCorex/pwise.f \
-	./modules/GiaDeflectionCorex/qwise.f \
-	./modules/GiaDeflectionCorex/stot.f \
-	./modules/GiaDeflectionCorex/what0.f
+    ./modules/GiaDeflectionCorex/GiaDeflectionCorex.cpp \
+    ./modules/GiaDeflectionCorex/distme.f \
+    ./modules/GiaDeflectionCorex/freed.f \
+    ./modules/GiaDeflectionCorex/ojrule.f \
+    ./modules/GiaDeflectionCorex/pwise.f \
+    ./modules/GiaDeflectionCorex/qwise.f \
+    ./modules/GiaDeflectionCorex/stot.f \
+    ./modules/GiaDeflectionCorex/what0.f
 endif
 
 endif
@@ -654,37 +654,37 @@ neopz_sources = ./classes/AmrNeopz.cpp
 #}}}
 # Modules sources {{{
 modules_sources = \
-	./shared/Exp/exp.cpp \
-	./shared/Triangle/AssociateSegmentToElement.cpp \
-	./shared/Triangle/GridInsideHole.cpp \
-	./shared/Triangle/OrderSegments.cpp \
-	./shared/Triangle/SplitMeshForRifts.cpp \
-	./shared/Triangle/TriangleUtils.cpp \
-	./modules/Trianglex/Trianglex.cpp \
-	./modules/ProcessRiftsx/ProcessRiftsx.cpp \
-	./modules/PointCloudFindNeighborsx/PointCloudFindNeighborsx.cpp \
-	./modules/PointCloudFindNeighborsx/PointCloudFindNeighborsxt.cpp \
-	./modules/InterpFromMesh2dx/InterpFromMesh2dx.cpp \
-	./modules/InterpFromMesh2dx/InterpFromMesh2dxt.cpp \
-	./modules/InterpFromMeshToMesh3dx/InterpFromMeshToMesh3dx.cpp \
-	./modules/MeshProfileIntersectionx/MeshProfileIntersectionx.cpp \
-	./modules/ContourToMeshx/ContourToMeshx.cpp \
-	./modules/ContourToMeshx/ContourToMeshxt.cpp \
-	./modules/ExpToLevelSetx/ExpToLevelSetx.cpp \
-	./modules/ExpToLevelSetx/ExpToLevelSetxt.cpp \
-	./modules/ContourToNodesx/ContourToNodesx.cpp \
-	./modules/DistanceToMaskBoundaryx/DistanceToMaskBoundaryx.cpp \
-	./modules/DistanceToMaskBoundaryx/DistanceToMaskBoundaryxt.cpp \
-	./modules/NodeConnectivityx/NodeConnectivityx.cpp \
-	./modules/ElementConnectivityx/ElementConnectivityx.cpp \
-	./modules/PropagateFlagsFromConnectivityx/PropagateFlagsFromConnectivityx.cpp
+    ./shared/Exp/exp.cpp \
+    ./shared/Triangle/AssociateSegmentToElement.cpp \
+    ./shared/Triangle/GridInsideHole.cpp \
+    ./shared/Triangle/OrderSegments.cpp \
+    ./shared/Triangle/SplitMeshForRifts.cpp \
+    ./shared/Triangle/TriangleUtils.cpp \
+    ./modules/Trianglex/Trianglex.cpp \
+    ./modules/ProcessRiftsx/ProcessRiftsx.cpp \
+    ./modules/PointCloudFindNeighborsx/PointCloudFindNeighborsx.cpp \
+    ./modules/PointCloudFindNeighborsx/PointCloudFindNeighborsxt.cpp \
+    ./modules/InterpFromMesh2dx/InterpFromMesh2dx.cpp \
+    ./modules/InterpFromMesh2dx/InterpFromMesh2dxt.cpp \
+    ./modules/InterpFromMeshToMesh3dx/InterpFromMeshToMesh3dx.cpp \
+    ./modules/MeshProfileIntersectionx/MeshProfileIntersectionx.cpp \
+    ./modules/ContourToMeshx/ContourToMeshx.cpp \
+    ./modules/ContourToMeshx/ContourToMeshxt.cpp \
+    ./modules/ExpToLevelSetx/ExpToLevelSetx.cpp \
+    ./modules/ExpToLevelSetx/ExpToLevelSetxt.cpp \
+    ./modules/ContourToNodesx/ContourToNodesx.cpp \
+    ./modules/DistanceToMaskBoundaryx/DistanceToMaskBoundaryx.cpp \
+    ./modules/DistanceToMaskBoundaryx/DistanceToMaskBoundaryxt.cpp \
+    ./modules/NodeConnectivityx/NodeConnectivityx.cpp \
+    ./modules/ElementConnectivityx/ElementConnectivityx.cpp \
+    ./modules/PropagateFlagsFromConnectivityx/PropagateFlagsFromConnectivityx.cpp
 
 if CHACO
 modules_sources += \
-	./modules/Chacox/Chacox.cpp \
-	./modules/Chacox/input_parse.cpp \
-	./modules/Chacox/chaco_seconds.cpp \
-	./modules/Chacox/user_params.cpp
+    ./modules/Chacox/Chacox.cpp \
+    ./modules/Chacox/input_parse.cpp \
+    ./modules/Chacox/chaco_seconds.cpp \
+    ./modules/Chacox/user_params.cpp
 endif
 #}}}
 
@@ -692,19 +692,19 @@ endif
 # Kriging sources {{{
 if KRIGING
 issm_sources += \
-	./classes/kriging/Observations.cpp \
-	./classes/kriging/GaussianVariogram.cpp \
-	./classes/kriging/ExponentialVariogram.cpp \
-	./classes/kriging/SphericalVariogram.cpp \
-	./classes/kriging/PowerVariogram.cpp \
-	./classes/kriging/Quadtree.cpp \
-	./classes/kriging/Covertree.cpp \
-	./classes/kriging/Observation.cpp \
-	./modules/Krigingx/pKrigingx.cpp
+    ./classes/kriging/Observations.cpp \
+    ./classes/kriging/GaussianVariogram.cpp \
+    ./classes/kriging/ExponentialVariogram.cpp \
+    ./classes/kriging/SphericalVariogram.cpp \
+    ./classes/kriging/PowerVariogram.cpp \
+    ./classes/kriging/Quadtree.cpp \
+    ./classes/kriging/Covertree.cpp \
+    ./classes/kriging/Observation.cpp \
+    ./modules/Krigingx/pKrigingx.cpp
 
 modules_sources += \
-	./modules/Krigingx/Krigingx.cpp \
-	./modules/Krigingx/pKrigingx.cpp
+    ./modules/Krigingx/Krigingx.cpp \
+    ./modules/Krigingx/pKrigingx.cpp
 endif
 #}}}
 
@@ -722,11 +722,11 @@ endif
 libISSMCore_la_SOURCES  = $(issm_sources)
 libISSMCore_la_CXXFLAGS = $(ALL_CXXFLAGS)
 libISSMCore_la_FFLAGS = $(AM_FFLAGS)
-libISSMCore_LIB_ADD = $(CHACOLIB) $(DAKOTALIB) $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(TAOLIB) $(PLAPACKLIB) $(MPLAPACKLIB) $(SUPERLULIB) $(SPOOLESLIB) $(BLACSLIB) $(HYPRELIB) $(SPAILIB) $(PROMETHEUSLIB) $(PASTIXLIB) $(MLLIB) $(MKLLIB) $(MPILIB) $(MATHLIB) $(GRAPHICSLIB) $(MULTITHREADINGLIB) $(GSLLIB) $(ADOLCLIB) $(AMPILIB) $(PROJLIB) $(ADJOINTPETSCLIB)
+libISSMCore_LIB_ADD = $(CHACOLIB) $(DAKOTALIB) $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(TAOLIB) $(PLAPACKLIB) $(MPLAPACKLIB) $(SUPERLULIB) $(SPOOLESLIB) $(BLACSLIB) $(HYPRELIB) $(SPAILIB) $(PROMETHEUSLIB) $(PASTIXLIB) $(MLLIB) $(MKLLIB) $(MPILIB) $(GRAPHICSLIB) $(MULTITHREADINGLIB) $(GSLLIB) $(ADOLCLIB) $(AMPILIB) $(PROJLIB) $(ADJOINTPETSCLIB)
 if FORTRAN
 libISSMCore_LIB_ADD += $(FLIBS) $(FORTRANLIB)
 endif
-libISSMCore_LIB_ADD += $(OSLIBS)
+libISSMCore_LIB_ADD += $(MATHLIB) $(OSLIBS)
 
 if MSYS2
 libISSMCore_la_LIBADD = ${libISSMCore_LIB_ADD}
@@ -773,17 +773,19 @@ endif
 
 # NOTE:
 # - On Linux, We probably do not need the -static flag as long as we only
-#	generate static libraries for external packages. Dynamic system libraries
-#	will be linked to, whether we like it or not, if no static version is
-#	available.
+#   generate static libraries for external packages. Dynamic system libraries
+#   will be linked to, whether we like it or not, if no static version is
+#   available.
 # - On macOS, static linking of binaries is not supported.
+# - On Windows, we used to have '-Wl,-static', but we are no longer creating a 
+#   static copy of libmsmpi and are instead distributing ISSM with DLLs.
 #
 if STANDALONE_EXECUTABLES
 if MAC
 AM_LDFLAGS += -Wl,-rpath,'@loader_path/../lib'
 else
 if MSYS2
-AM_LDFLAGS += -Wl,-static
+AM_LDFLAGS += 
 else
 AM_LDFLAGS += -Wl,--disable-new-dtags -Wl,-rpath,'$$ORIGIN/../lib'
 endif
@@ -872,13 +874,13 @@ LDADD += ./libISSMModules.la $(TRIANGLELIB)
 endif
 
 # External packages
-LDADD += $(DAKOTALIB) $(CHACOLIB) $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(NEOPZLIB) $(TAOLIB) $(PLAPACKLIB) $(MPLAPACKLIB) $(SUPERLULIB) $(SPOOLESLIB) $(BLACSLIB) $(HDF5LIB) $(HYPRELIB) $(SPAILIB) $(PROMETHEUSLIB) $(PASTIXLIB) $(MLLIB) $(MKLLIB) $(MATHLIB) $(GRAPHICSLIB) $(MULTITHREADINGLIB) $(GSLLIB) $(AMPILIB) $(ADOLCLIB) $(MPILIB) $(ESMFLIB)
+LDADD += $(DAKOTALIB) $(CHACOLIB) $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(NEOPZLIB) $(TAOLIB) $(PLAPACKLIB) $(MPLAPACKLIB) $(SUPERLULIB) $(SPOOLESLIB) $(BLACSLIB) $(HDF5LIB) $(HYPRELIB) $(SPAILIB) $(PROMETHEUSLIB) $(PASTIXLIB) $(MLLIB) $(MKLLIB) $(GRAPHICSLIB) $(MULTITHREADINGLIB) $(GSLLIB) $(AMPILIB) $(ADOLCLIB) $(MPILIB) $(ESMFLIB)
 
 if FORTRAN
 LDADD += $(FLIBS) $(FORTRANLIB)
 endif
 
-LDADD += $(OSLIBS)
+LDADD += $(MATHLIB) $(OSLIBS)
 
 issm_SOURCES = main/issm.cpp
 issm_CXXFLAGS= $(CXXFLAGS)

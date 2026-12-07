@@ -1,31 +1,33 @@
 #!/bin/bash
 #
-# Creates a local MS-MPI directory to be used for supplying MPI headers files 
-# and libraries to ISSM configuration and certain external packages.
+# Creates a local MS-MPI directory to be used for including MS-MPI with ISSM 
+# distributable for Windows.
 #
-# Assumes that Microsoft MPI and MPI SDK have been installed. To do so,
-# - Navigate to https://docs.microsoft.com/en-us/message-passing-interface/microsoft-mpi
-# - Under the 'MS-MPI Downloads' heading, click the link for 
-#	'MS-MPI v<version>', where <version> is the latest version available (as of 
-#	this writing, 10.1.2)
-# - Click the 'Download' button
-# - Make sure both boxes are checked
-# - Click the 'Save File' button in each prompt
-# - When the downloads are complete, run each installer
+# Assumes that both MSYS2 pacman distribution of MS-MPI for the UCRT 
+# environment (SDK) and Microsoft distribution of MS-MPI (runtime) have been 
+# installed.
 #
-# TODO:
-# - Commit Microsoft MPI and Microsoft SDK installers or source code to 
-#	external packages source repository, then update this documentation to note 
-#	that they are available
-# - Attempt to download Microsoft MPI and Microsoft SDK installers or source 
-#	code and (compile and) install with this script
-# - Alternatively, instruct users to install MSYS2 MinGW 64-bit MS-MPI package 
-#	with,
+# To install the MS-MPI SDK:
+# - Start a MSYS2 UCRT64 terminal instance.
+# - Run,
 #
-#		pacman -S mingw-w64-x86_64-msmpi
+#       pacman -S --needed mingw-w64-ucrt-x86_64-msmpi
 #
-# remove this script, its parent directory, and references to it from 
-# configuration files in $ISSM_DIR/jenkins directory and documentation
+# - Note the version of MS-MPI that was installed by running,
+#
+#       pacman -Qi mingw-w64-ucrt-x86_64-msmpi
+#
+#   For example, if this outputs '10.1.1-27', then the version is '10.1.1'.
+#
+# To install the MS-MPI runtime:
+# - Navigate to the 'Microsoft Download Center' webpage: 
+#   https://www.microsoft.com/en-us/download
+# - Search for 'MPI <VERSION>' where <VERSION> is the version of the MS-MPI SDK 
+#   installed previously via pacman.
+# - Click the 'Download' button.
+# - Only check the box for `msmpisetup.exe`, then click the 'Download' button.
+# - When the download completes, run the installer.
+# - Follow the prompts, using the default installation directory.
 #
 
 
@@ -33,45 +35,36 @@
 #
 PREFIX="${ISSM_DIR}/externalpackages/msmpi/install"
 
-MSMPI_BIN_DIR=$(cygpath -u $(cygpath -ms "/c/Program Files/Microsoft MPI/Bin"))
-MSMPI_INC_DIR=$(cygpath -u $(cygpath -ms "/c/Program Files (x86)/Microsoft SDKs/MPI/Include"))
+MSMPI_RUNTIME_DIR=$(cygpath -u $(cygpath -ms "/c/Program Files/Microsoft MPI"))
+MSMPI_SDK_DIR="/ucrt64"
+
 MSMPI_LIB="/c/Windows/System32/msmpi.dll"
-MSMPI_LIC_DIR=$(cygpath -u $(cygpath -ms "/c/Program Files (x86)/Microsoft SDKs/MPI/License"))
+MSMPIFEC_LIB="${MSMPI_SDK_DIR}/bin/libmsmpifec.dll"
 
 # Cleanup
 rm -rf ${PREFIX}
-mkdir -p ${PREFIX} ${PREFIX}/bin ${PREFIX}/include ${PREFIX}/lib ${PREFIX}/license
+mkdir -p ${PREFIX} ${PREFIX}/bin ${PREFIX}/licenses
 
-# Copy MS-MPI binaries to 'bin' directory
-cp -R ${MSMPI_BIN_DIR}/* ${PREFIX}/bin
+# # Generate static copy of MS-MPI library
+# gendef ${MSMPI_LIB}
+# dlltool -d msmpi.def -l libmsmpi.a -D ${MSMPI_LIB}
 
-# Copy MS-MPI header files to 'include' directory
-cp ${MSMPI_INC_DIR}/mpi.h ${PREFIX}/include
-cp ${MSMPI_INC_DIR}/mpi.f90 ${PREFIX}/include
-cp ${MSMPI_INC_DIR}/mpif.h ${PREFIX}/include
-cp ${MSMPI_INC_DIR}/mpio.h ${PREFIX}/include
-cp ${MSMPI_INC_DIR}/x64/mpifptr.h ${PREFIX}/include
+# # Copy MS-MPI library to 'lib' directory
+# cp libmsmpi.a ${PREFIX}/lib
+# cp libmsmpi.a ${PREFIX}/lib/msmpi.a
+# cp libmsmpi.a ${PREFIX}/lib/msmpi.lib
 
-# Generate static copy of MS-MPI library
-gendef ${MSMPI_LIB}
-dlltool -d msmpi.def -l libmsmpi.a -D ${MSMPI_LIB}
+# Copy MS-MPI library to distribution directory
+cp ${MSMPI_LIB} ${PREFIX}/bin
 
-# Copy MS-MPI library to 'lib' directory
-cp libmsmpi.a ${PREFIX}/lib
-cp libmsmpi.a ${PREFIX}/lib/msmpi.a
-cp libmsmpi.a ${PREFIX}/lib/msmpi.lib
+# # Create link to shared library so that libtool can find it
+# cd ${PREFIX}/lib
+# ln -s msmpi.dll libmsmpi.dll
 
-# Copy MS-MPI license files to 'license' directory
-cp -R ${MSMPI_LIC_DIR}/* ${PREFIX}/license
+# Copy MS-MPI runtime files to respective distribution directories
+cp -R ${MSMPI_RUNTIME_DIR}/Bin/* ${PREFIX}/bin
+cp -R ${MSMPI_RUNTIME_DIR}/License/* ${PREFIX}/bin # For now, just store license files alongside binaries
 
-# TODO: Remove all of the following once compilation of a newer version of 
-#		PETSc that does not pick up system DLL is sorted out
-#
-
-# Copy MS-MPI library to 'lib' directory
-cp ${MSMPI_LIB} ${PREFIX}/lib
-
-# Create link to shared library so that libtool can find it
-cd ${PREFIX}/lib
-ln -s msmpi.dll libmsmpi.dll
+# Copy MS-MPI SDK files to respective distribution directories
+cp ${MSMPIFEC_LIB} ${PREFIX}/bin
 

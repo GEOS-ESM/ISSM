@@ -2140,8 +2140,6 @@ void       Element::InputCreateLocal(IssmDouble* vector,Inputs* inputs,IoModel* 
 			xDelete<IssmDouble>(times);
 		}
 		else if(M==iomodel->numberofelements){
-			_error_("TO BE ADDED 2");
-
 			/*This is a Patch!*/
 			IssmDouble* evalues = xNew<IssmDouble>(N);
 			for(int j=0;j<N;j++) evalues[j]=vector[this->lid*N+j];
@@ -2210,14 +2208,13 @@ void       Element::InputCreateLocal(IssmDouble* vector,Inputs* inputs,IoModel* 
 			else _error_("could not recognize nature of vector from code " << code);
 		}
 		else if(M==iomodel->numberofelements+1){
-			_error_("TO BE ADDED");
 			/*create transient input: */
 			IssmDouble* times = xNew<IssmDouble>(N);
-			for(int t=0;t<N;t++) times[t] = vector[(M-1)*N+t];
+			for(int t=0;t<N;t++) times[t] = vector[iomodel->numberofelements_local*N+t];
 			inputs->SetTransientInput(vector_enum,times,N);
 			TransientInput* transientinput = inputs->GetTransientInput(vector_enum);
 			for(int t=0;t<N;t++){
-				IssmDouble value=vector[N*this->Sid()+t];
+				IssmDouble value=vector[N*this->lid+t];
 				switch(this->ObjectEnum()){
 					case TriaEnum:  transientinput->AddTriaTimeInput( t,1,&(this->lid),&value,P0Enum); break;
 					case PentaEnum: transientinput->AddPentaTimeInput(t,1,&(this->lid),&value,P0Enum); break;
@@ -2232,12 +2229,11 @@ void       Element::InputCreateLocal(IssmDouble* vector,Inputs* inputs,IoModel* 
 		}
 	}
 	else if(vector_type==3){ //Double array matrix
-		_error_("TO BE ADDED");
 
-		/*For right now we are static */
+		/*For right now we are static (rows are local elements, see IoModel::FetchDataLocal)*/
 		if(M==iomodel->numberofelements){
 			IssmDouble* layers = xNewZeroInit<IssmDouble>(N);
-			for(int t=0;t<N;t++) layers[t] = vector[N*this->Sid()+t];
+			for(int t=0;t<N;t++) layers[t] = vector[N*this->lid+t];
 			inputs->SetArrayInput(vector_enum,this->lid,layers,N);
 			xDelete<IssmDouble>(layers);
 		}
@@ -3923,6 +3919,7 @@ void       Element::PositiveDegreeDaySicopolis(bool isfirnwarming){/*{{{*/
 	IssmDouble* melt=xNew<IssmDouble>(NUM_VERTICES);		// melting comp. of surface mass balance
 	IssmDouble* accu=xNew<IssmDouble>(NUM_VERTICES);		// accuumulation comp. of surface mass balance
 	IssmDouble* melt_star=xNew<IssmDouble>(NUM_VERTICES);
+	IssmDouble* runoff=xNew<IssmDouble>(NUM_VERTICES);		// runoff [m w.e. s-1], used by frontal forcings
 	IssmDouble* monthlytemperatures=xNew<IssmDouble>(NUM_VERTICES_MONTHS_PER_YEAR);
 	IssmDouble* monthlyprec=xNew<IssmDouble>(NUM_VERTICES_MONTHS_PER_YEAR);
 	IssmDouble* yearlytemperatures=xNew<IssmDouble>(NUM_VERTICES); memset(yearlytemperatures, 0., NUM_VERTICES*sizeof(IssmDouble));
@@ -3930,8 +3927,8 @@ void       Element::PositiveDegreeDaySicopolis(bool isfirnwarming){/*{{{*/
 	IssmDouble* s0p=xNew<IssmDouble>(NUM_VERTICES);		// reference elevation for precip.
 	IssmDouble* s0t=xNew<IssmDouble>(NUM_VERTICES);		// reference elevation for temperature
 	IssmDouble* smbcorr=xNew<IssmDouble>(NUM_VERTICES); // surface mass balance correction; will be added after pdd call
-	IssmDouble* p_ampl=xNew<IssmDouble>(NUM_VERTICES);	// precip anomaly
-	IssmDouble* t_ampl=xNew<IssmDouble>(NUM_VERTICES);	// remperature anomaly
+	IssmDouble* p_ampl=xNew<IssmDouble>(NUM_VERTICES_MONTHS_PER_YEAR);	// precip anomaly, [iv*12+month]
+	IssmDouble* t_ampl=xNew<IssmDouble>(NUM_VERTICES_MONTHS_PER_YEAR);	// temperature anomaly, [iv*12+month]
 	IssmDouble rho_water,rho_ice,desfac,rlaps;
 	IssmDouble pdd_fac_ice,pdd_fac_snow;
 	IssmDouble inv_twelve=1./12.;								//factor for monthly average
@@ -3982,19 +3979,59 @@ void       Element::PositiveDegreeDaySicopolis(bool isfirnwarming){/*{{{*/
 	GetInputListOnVertices(&s0p[0],SmbS0pEnum);
 	GetInputListOnVertices(&s0t[0],SmbS0tEnum);
 	GetInputListOnVertices(&smbcorr[0],SmbSmbCorrEnum);
-	GetInputListOnVertices(&t_ampl[0],SmbTemperaturesAnomalyEnum);
-	GetInputListOnVertices(&p_ampl[0],SmbPrecipitationsAnomalyEnum);
+
+	/*Anomalies. Two supported forms, both expanded to t_ampl[iv*12+month] / p_ampl[iv*12+month]:
+	 *  - legacy: one value per vertex (static or annual time series), replicated over the 12 months
+	 *    (results identical to the previous behaviour)
+	 *  - monthly: a dataset of 12 members (one per calendar month), each possibly a time series,
+	 *    set to the current model time*/
+	if(this->inputs->GetInputObjectEnum(SmbTemperaturesAnomalyEnum)==DatasetInputEnum){
+		DatasetInput* tinput=this->GetDatasetInput(SmbTemperaturesAnomalyEnum); _assert_(tinput);
+		tinput->SetCurrentTimeInput(time);
+		for(int month=0;month<12;month++){
+			for(int iv=0;iv<NUM_VERTICES;iv++){
+				gauss->GaussVertex(iv);
+				tinput->GetInputValue(&t_ampl[iv*12+month],gauss,month);
+			}
+		}
+	}
+	else{
+		IssmDouble* tmp=xNew<IssmDouble>(NUM_VERTICES);
+		GetInputListOnVertices(&tmp[0],SmbTemperaturesAnomalyEnum);
+		for(int iv=0;iv<NUM_VERTICES;iv++) for(int month=0;month<12;month++) t_ampl[iv*12+month]=tmp[iv];
+		xDelete<IssmDouble>(tmp);
+	}
+	if(this->inputs->GetInputObjectEnum(SmbPrecipitationsAnomalyEnum)==DatasetInputEnum){
+		DatasetInput* pinput=this->GetDatasetInput(SmbPrecipitationsAnomalyEnum); _assert_(pinput);
+		pinput->SetCurrentTimeInput(time);
+		for(int month=0;month<12;month++){
+			for(int iv=0;iv<NUM_VERTICES;iv++){
+				gauss->GaussVertex(iv);
+				pinput->GetInputValue(&p_ampl[iv*12+month],gauss,month);
+			}
+		}
+	}
+	else{
+		IssmDouble* tmp=xNew<IssmDouble>(NUM_VERTICES);
+		GetInputListOnVertices(&tmp[0],SmbPrecipitationsAnomalyEnum);
+		for(int iv=0;iv<NUM_VERTICES;iv++) for(int month=0;month<12;month++) p_ampl[iv*12+month]=tmp[iv];
+		xDelete<IssmDouble>(tmp);
+	}
 
 	/*measure the surface mass balance*/
 	for (int iv = 0; iv<NUM_VERTICES; iv++){
 		smb[iv]=PddSurfaceMassBalanceSicopolis(&monthlytemperatures[iv*12], &monthlyprec[iv*12],
-					&melt[iv], &accu[iv], &melt_star[iv], &t_ampl[iv], &p_ampl[iv], yts, s[iv],
+					&melt[iv], &accu[iv], &melt_star[iv], &t_ampl[iv*12], &p_ampl[iv*12], yts, s[iv],
 					desfac, s0t[iv], s0p[iv],rlaps,rho_water,rho_ice,pdd_fac_ice,pdd_fac_snow);
+
+		/*PddSurfaceMassBalanceSicopolis returns runoff (meltwater + excess rain) in m ice eq. s-1 as "melt".
+		 * Convert back to m water eq. s-1 with the same density used there to convert precip (rho_water)*/
+		runoff[iv] = max(melt[iv],0.)*rho_ice/rho_water;
 
 		/* make correction */
 		smb[iv] = smb[iv]+smbcorr[iv];
 		/*Get yearlytemperatures */
-		for(int month=0;month<12;month++) yearlytemperatures[iv]=yearlytemperatures[iv]+((monthlytemperatures[iv*12+month]+273.15)+t_ampl[iv])*inv_twelve; // Has to be in Kelvin
+		for(int month=0;month<12;month++) yearlytemperatures[iv]=yearlytemperatures[iv]+((monthlytemperatures[iv*12+month]+273.15)+t_ampl[iv*12+month])*inv_twelve; // Has to be in Kelvin
 
 		if(isfirnwarming){
 			if(melt_star[iv]>=melt[iv]){
@@ -4014,6 +4051,7 @@ void       Element::PositiveDegreeDaySicopolis(bool isfirnwarming){/*{{{*/
 			this->AddInput(SmbMassBalanceEnum,&smb[0],P1Enum);
 			this->AddInput(SmbAccumulationEnum,&accu[0],P1Enum);
 			this->AddInput(SmbMeltEnum,&melt[0],P1Enum);
+			this->AddInput(SmbRunoffEnum,&runoff[0],P1Enum);
 			break;
 		case PentaEnum:
 			bool isthermal;
@@ -4077,10 +4115,12 @@ void       Element::PositiveDegreeDaySicopolis(bool isfirnwarming){/*{{{*/
 			this->AddInput(TemperaturePDDEnum,&yearlytemperatures[0],P1Enum);
 			this->AddInput(SmbAccumulationEnum,&accu[0],P1Enum);
 			this->AddInput(SmbMeltEnum,&melt[0],P1Enum);
+			this->AddInput(SmbRunoffEnum,&runoff[0],P1Enum);
 			this->InputExtrude(TemperaturePDDEnum,-1);
 			this->InputExtrude(SmbMassBalanceEnum,-1);
 			this->InputExtrude(SmbAccumulationEnum,-1);
 			this->InputExtrude(SmbMeltEnum,-1);
+			this->InputExtrude(SmbRunoffEnum,-1);
 			break;
 		default: _error_("Not implemented yet");
 	}
@@ -4100,6 +4140,7 @@ void       Element::PositiveDegreeDaySicopolis(bool isfirnwarming){/*{{{*/
 	xDelete<IssmDouble>(p_ampl);
 	xDelete<IssmDouble>(smbcorr);
 	xDelete<IssmDouble>(melt_star);
+	xDelete<IssmDouble>(runoff);
 }
 /*}}}*/
 void       Element::PositiveDegreeDayFast(bool isfirnwarming){/*{{{*/
@@ -4937,10 +4978,10 @@ void       Element::ResultToVector(Vector<IssmDouble>* vector,int output_enum){/
 } /*}}}*/
 void       Element::RignotMeltParameterization(){/*{{{*/
 
-	const int numvertices = this->GetNumberOfVertices();
-	IssmDouble A, B, alpha, beta;
-	IssmDouble bed,qsg,qsg_basin,TF,yts;
-	int numbasins,basinid;
+	const int   numvertices = this->GetNumberOfVertices();
+	IssmDouble  A, B, alpha, beta;
+	IssmDouble  bed,qsg,qsg_basin,TF,yts;
+	int         numbasins,basinid,temp;
 	IssmDouble* basin_icefront_area=NULL;
 
 	/* Coefficients */
@@ -4957,8 +4998,10 @@ void       Element::RignotMeltParameterization(){/*{{{*/
 
 	this->FindParam(&yts, ConstantsYtsEnum);
 	this->parameters->FindParam(&numbasins,FrontalForcingsNumberofBasinsEnum);
-	this->parameters->FindParam(&basin_icefront_area,&numbasins,FrontalForcingsBasinIcefrontAreaEnum);
+	this->parameters->FindParam(&basin_icefront_area,&temp,FrontalForcingsBasinIcefrontAreaEnum); _assert_(temp==numbasins);
 	IssmDouble meltrates[MAXVERTICES];  
+	_assert_(basinid<=numbasins);
+	//_assert_(basinid>=0);
 
 	/* Start looping on the number of vertices: */
 	Gauss* gauss=this->NewGauss();
@@ -4970,8 +5013,9 @@ void       Element::RignotMeltParameterization(){/*{{{*/
 		qsg_input->GetInputValue(&qsg,gauss);
 		TF_input->GetInputValue(&TF,gauss);
 
-		if(basin_icefront_area[basinid]==0.) meltrates[iv]=0.;
+		if(basin_icefront_area[basinid]==0. || basinid<0) meltrates[iv]=0.;
 		else{
+			_assert_(basinid<temp);
 			/* change the unit of qsg (m^3/d -> m/d) with ice front area */
 			qsg_basin=qsg/basin_icefront_area[basinid];
 
@@ -4989,6 +5033,23 @@ void       Element::RignotMeltParameterization(){/*{{{*/
 	/*Cleanup and return*/
 	delete gauss;
 	xDelete<IssmDouble>(basin_icefront_area);
+}
+/*}}}*/
+void       Element::SetSubglacialDischargeFromBasins(IssmDouble* basin_discharge){/*{{{*/
+
+	int basinid;
+	const int numvertices = this->GetNumberOfVertices();
+	IssmDouble qsg[MAXVERTICES];
+
+	this->GetInputValue(&basinid,FrontalForcingsBasinIdEnum);
+	for(int iv=0;iv<numvertices;iv++){
+		qsg[iv] = (basinid<0) ? 0. : basin_discharge[basinid];
+		_assert_(qsg[iv]>=0.);
+		_assert_(!xIsNan<IssmDouble>(qsg[iv]));
+		_assert_(!xIsInf<IssmDouble>(qsg[iv]));
+	}
+
+	this->AddInput(FrontalForcingsSubglacialDischargeEnum,&qsg[0],P1Enum);
 }
 /*}}}*/
 void       Element::SetBoolInput(Inputs* inputs,int enum_in,bool value){/*{{{*/

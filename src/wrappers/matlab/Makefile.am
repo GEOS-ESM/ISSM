@@ -1,4 +1,4 @@
-AM_CPPFLAGS = @NEOPZINCL@ @DAKOTAINCL@ @BOOSTINCL@ @MATLABINCL@ @PETSCINCL@ @MPIINCL@ @SPOOLESINCL@ @PARMETISINCL@ @METISINCL@ @TRIANGLEINCL@ @CHACOINCL@ @AMPIINCL@ @MEDIPACKINCL@ @ADJOINTPETSCINCL@ @CODIPACKINCL@ @PROJINCL@ @PyBind11INCL@
+AM_CPPFLAGS = @NEOPZINCL@ @DAKOTAINCL@ @BOOSTINCL@ @MATLABINCL@ @PETSCINCL@ @MUMPSINCL@ @SPOOLESINCL@ @PARMETISINCL@ @METISINCL@ @MPIINCL@ @TRIANGLEINCL@ @CHACOINCL@ @AMPIINCL@ @MEDIPACKINCL@ @ADJOINTPETSCINCL@ @CODIPACKINCL@ @PROJINCL@ @PyBind11INCL@
 AUTOMAKE_OPTIONS = subdir-objects
 
 EXEEXT=$(MATLABWRAPPEREXT)
@@ -7,9 +7,9 @@ EXEEXT=$(MATLABWRAPPEREXT)
 lib_LTLIBRARIES = libISSMMatlab.la
 
 io_sources = \
-	./io/CheckNumMatlabArguments.cpp \
-	./io/FetchMatlabData.cpp \
-	./io/WriteMatlabData.cpp
+    ./io/CheckNumMatlabArguments.cpp \
+    ./io/FetchMatlabData.cpp \
+    ./io/WriteMatlabData.cpp
 
 ALL_CXXFLAGS = -fPIC -D_WRAPPERS_
 
@@ -35,29 +35,29 @@ endif
 #}}}
 #Wrappers {{{
 lib_LTLIBRARIES += \
-	BamgConvertMesh_matlab.la \
-	BamgMesher_matlab.la \
-	BamgTriangulate_matlab.la \
-	ContourToMesh_matlab.la \
-	ContourToNodes_matlab.la \
-	DistanceToMaskBoundary_matlab.la \
-	ElementConnectivity_matlab.la \
-	ExpSimplify_matlab.la \
-	ExpToLevelSet_matlab.la \
-	InterpFromGrid_matlab.la \
-	InterpFromGridToMesh_matlab.la \
-	InterpFromMesh2d_matlab.la \
-	InterpFromMeshToGrid_matlab.la \
-	InterpFromMeshToMesh2d_matlab.la \
-	InterpFromMeshToMesh3d_matlab.la \
-	IssmConfig_matlab.la \
-	MeshPartition_matlab.la \
-	MeshProfileIntersection_matlab.la \
-	NodeConnectivity_matlab.la \
-	PointCloudFindNeighbors_matlab.la \
-	ProcessRifts_matlab.la \
-	PropagateFlagsFromConnectivity_matlab.la \
-	Triangle_matlab.la
+    BamgConvertMesh_matlab.la \
+    BamgMesher_matlab.la \
+    BamgTriangulate_matlab.la \
+    ContourToMesh_matlab.la \
+    ContourToNodes_matlab.la \
+    DistanceToMaskBoundary_matlab.la \
+    ElementConnectivity_matlab.la \
+    ExpSimplify_matlab.la \
+    ExpToLevelSet_matlab.la \
+    InterpFromGrid_matlab.la \
+    InterpFromGridToMesh_matlab.la \
+    InterpFromMesh2d_matlab.la \
+    InterpFromMeshToGrid_matlab.la \
+    InterpFromMeshToMesh2d_matlab.la \
+    InterpFromMeshToMesh3d_matlab.la \
+    IssmConfig_matlab.la \
+    MeshPartition_matlab.la \
+    MeshProfileIntersection_matlab.la \
+    NodeConnectivity_matlab.la \
+    PointCloudFindNeighbors_matlab.la \
+    ProcessRifts_matlab.la \
+    PropagateFlagsFromConnectivity_matlab.la \
+    Triangle_matlab.la
 
 if CHACO
 lib_LTLIBRARIES += Chaco_matlab.la
@@ -71,7 +71,7 @@ endif
 #}}}
 
 # Dependencies {{{
-deps = $(MATHLIB)
+deps = 
 
 # Triangle
 CXXFLAGS_FOR_TRI = -DTRILIBRARY -DANSI_DECLARATORS -DNO_TIMER
@@ -96,18 +96,20 @@ endif
 
 # NOTE:
 # - On Linux, We probably do not need the -static flag as long as we only
-#	generate static libraries for external packages. Dynamic system libraries
-#	will be linked to, whether we like it or not, if no static version is
-#	available.
+#   generate static libraries for external packages. Dynamic system libraries
+#   will be linked to, whether we like it or not, if no static version is
+#   available.
 # - On macOS, static linking of binaries is not supported.
+# - On Windows, we used to have 'Wl,-lbacktrace' as well, but is seems it is no 
+#   longer available/necessary after upgrades to MSYS2 and/or switching to the 
+#   UCRT environment.
 #
 if STANDALONE_MODULES
 if MAC
 AM_LDFLAGS += -Wl,-rpath,'@rpath'
 else
-AM_LDFLAGS += -Wl,-lbacktrace
 if !MSYS2
-AM_LDFLAGS += -Wl,-static -Wl,--disable-new-dtags -Wl,-rpath,'$$ORIGIN'
+AM_LDFLAGS += -Wl,-lbacktrace -Wl,-static -Wl,--disable-new-dtags -Wl,-rpath,'$$ORIGIN'
 endif
 endif
 endif
@@ -150,13 +152,13 @@ MEXLIB += $(FLIBS) $(FORTRANLIB)
 endif
 endif
 
-deps += ${LIBADD_FOR_MEX}
+deps += $(MATHLIB) ${LIBADD_FOR_MEX}
 
 # Optimization flags
 AM_CXXFLAGS += $(CXXFLAGS)
 #}}}
 # Module sources and dependencies {{{
-libISSMMatlab_la_LIBADD = ./../../c/libISSMCore.la ./../../c/libISSMModules.la $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(MPILIB) $(NEOPZLIB) $(MKLLIB) $(GSLLIB) $(MATHLIB) $(MEXLIB)
+libISSMMatlab_la_LIBADD = ./../../c/libISSMCore.la ./../../c/libISSMModules.la $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(MPILIB) $(NEOPZLIB) $(MKLLIB) $(GSLLIB) $(MATHLIB) $(MEXLIB) $(OSLIBS)
 
 if VERSION
 libISSMMatlab_la_LDFLAGS =
@@ -174,7 +176,7 @@ endif
 deps += $(DAKOTALIB) $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(TAOLIB) $(SEMICLIB) $(PLAPACKLIB) $(SUPERLULIB) $(SPOOLESLIB) $(TRIANGLELIB) $(BLACSLIB) $(HYPRELIB) $(SPAILIB) $(PROMETHEUSLIB) $(PASTIXLIB) $(MLLIB) $(MKLLIB) $(MPILIB) $(NEOPZLIB) $(MATHLIB) $(GRAPHICSLIB) $(MULTITHREADINGLIB) $(GSLLIB) $(ADOLCLIB) $(AMPILIB) $(OSLIBS) ${LIBADD_FOR_MEX}
 endif
 
-libISSMApi_matlab_la_LIBADD = $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(MPILIB) $(NEOPZLIB) $(GSLLIB) $(MATHLIB) $(MEXLIB)
+libISSMApi_matlab_la_LIBADD = $(PETSCLIB) $(MUMPSLIB) $(SCALAPACKLIB) $(BLASLAPACKLIB) $(PARMETISLIB) $(METISLIB) $(HDF5LIB) $(MPILIB) $(NEOPZLIB) $(GSLLIB) $(MATHLIB) $(MEXLIB) $(OSLIBS)
 
 BamgConvertMesh_matlab_la_SOURCES = ../BamgConvertMesh/BamgConvertMesh.cpp
 BamgConvertMesh_matlab_la_CXXFLAGS = ${AM_CXXFLAGS}
