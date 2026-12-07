@@ -240,24 +240,41 @@ extern "C" {
                     }
                 }
             }
-            // Update levelsets and boundary conditions
-            int init_configuration =femmodels[id]->analysis_type_list[femmodels[id]->analysis_counter];
-            int init_analysis;
+            // Save the state left by InitFromFids.
+            int init_configuration, init_analysis;
+            femmodels[id]->parameters->FindParam(&init_configuration, ConfigurationTypeEnum);
             femmodels[id]->parameters->FindParam(&init_analysis, AnalysisTypeEnum);
 
-            // Update levelset after reading restart
-            femmodels[id]->SetCurrentConfiguration(LevelsetAnalysisEnum);
-            femmodels[id]->ResetLevelset();
-            ResetBoundaryConditions(femmodels[id],LevelsetAnalysisEnum);
-            
-            // Rebuild IceMaskNodeActivation from MaskIceLevelsetEnum.
-            GetMaskOfIceVerticesLSMx(femmodels[id]);
+            // Check whether this model has a Levelset analysis.
+            bool has_levelset_analysis = false;
+            for (int i = 0; i < femmodels[id]->nummodels; ++i) {
+                if (femmodels[id]->analysis_type_list[i] == LevelsetAnalysisEnum) {
+                    has_levelset_analysis = true;
+                    break;
+                }
+            }
 
-            /* apply the mask, refresh SPCs, and rebuild stress-balance node DOF indexing. */
+            // Reinitialize the level set input.
+            femmodels[id]->ResetLevelset();
+
+            if (has_levelset_analysis) {
+                femmodels[id]->SetCurrentConfiguration(LevelsetAnalysisEnum);
+                ResetBoundaryConditions(femmodels[id], LevelsetAnalysisEnum);
+
+                // Rebuild IceMaskNodeActivation using the Levelset configuration.
+                GetMaskOfIceVerticesLSMx(femmodels[id]);
+            }
+            else {
+                // No Levelset nodes or dynamic constraints to select/update.
+                // Rebuild the activation mask directly from the element level-set input.
+                GetMaskOfIceVerticesLSMx0(femmodels[id]);
+            }
+
+            // Apply the updated mask to Stressbalance nodes and rebuild their DOFs.
             femmodels[id]->SetCurrentConfiguration(StressbalanceAnalysisEnum);
             femmodels[id]->UpdateConstraintsx();
 
-            /* Restore the state that existed before the temporary switch. */
+            // Restore the post-InitFromFids configuration before Solve.
             femmodels[id]->SetCurrentConfiguration(init_configuration, init_analysis);
 
             // shift starting index for next model inputs
