@@ -240,6 +240,25 @@ extern "C" {
                     }
                 }
             }
+            // Update levelsets and boundary conditions
+            int init_configuration =femmodels[id]->analysis_type_list[femmodels[id]->analysis_counter];
+            int init_analysis;
+            femmodels[id]->parameters->FindParam(&init_analysis, AnalysisTypeEnum);
+
+            // Update levelset after reading restart
+            femmodels[id]->SetCurrentConfiguration(LevelsetAnalysisEnum);
+            femmodels[id]->ResetLevelset();
+            ResetBoundaryConditions(femmodels[id],LevelsetAnalysisEnum);
+            
+            // Rebuild IceMaskNodeActivation from MaskIceLevelsetEnum.
+            GetMaskOfIceVerticesLSMx(femmodels[id]);
+
+            /* apply the mask, refresh SPCs, and rebuild stress-balance node DOF indexing. */
+            femmodels[id]->SetCurrentConfiguration(StressbalanceAnalysisEnum);
+            femmodels[id]->UpdateConstraintsx();
+
+            /* Restore the state that existed before the temporary switch. */
+            femmodels[id]->SetCurrentConfiguration(init_configuration, init_analysis);
 
             // shift starting index for next model inputs
             shift_local_vertices += local_size_vertices;
