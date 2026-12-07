@@ -241,9 +241,9 @@ extern "C" {
                 }
             }
             // Update levelsets and boundary conditions
-            int old_configuration =femmodels[id]->analysis_type_list[femmodels[id]->analysis_counter];
-            int old_analysis;
-            femmodels[id]->parameters->FindParam(&old_analysis, AnalysisTypeEnum);
+            int init_configuration =femmodels[id]->analysis_type_list[femmodels[id]->analysis_counter];
+            int init_analysis;
+            femmodels[id]->parameters->FindParam(&init_analysis, AnalysisTypeEnum);
 
             // Update levelset after reading restart
             femmodels[id]->SetCurrentConfiguration(LevelsetAnalysisEnum);
@@ -258,7 +258,7 @@ extern "C" {
             femmodels[id]->UpdateConstraintsx();
 
             /* Restore the state that existed before the temporary switch. */
-            femmodels[id]->SetCurrentConfiguration(old_configuration, old_analysis);
+            femmodels[id]->SetCurrentConfiguration(init_configuration, init_analysis);
 
             // shift starting index for next model inputs
             shift_local_vertices += local_size_vertices;
