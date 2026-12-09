@@ -254,9 +254,6 @@ extern "C" {
                 }
             }
 
-            // Reinitialize the level set input.
-            femmodels[id]->ResetLevelset();
-
             if (has_levelset_analysis) {
                 femmodels[id]->SetCurrentConfiguration(LevelsetAnalysisEnum);
                 ResetBoundaryConditions(femmodels[id], LevelsetAnalysisEnum);
